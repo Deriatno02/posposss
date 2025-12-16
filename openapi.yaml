@@ -1,0 +1,424 @@
+openapi: 3.0.3
+info:
+  title: Kasir POS API
+  version: 1.0.0
+  description: API untuk aplikasi Kasir POS dengan autentikasi dan manajemen produk, kategori, pesanan, dan transaksi.
+servers:
+  - url: http://localhost/api
+security:
+  - bearerAuth: []
+paths:
+  /login:
+    post:
+      summary: Login user dan dapatkan token akses
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  format: password
+            example:
+              email: customer@example.com
+              password: secret123
+      responses:
+        '200':
+          description: Berhasil login
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access_token:
+                    type: string
+                  token_type:
+                    type: string
+              example:
+                access_token: eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9...
+                token_type: Bearer
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /register:
+    post:
+      summary: Register customer baru
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - email
+                - password
+                - password_confirmation
+              properties:
+                name:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  format: password
+                password_confirmation:
+                  type: string
+            example:
+              name: John Doe
+              email: john@example.com
+              password: secret123
+              password_confirmation: secret123
+      responses:
+        '201':
+          description: Berhasil register
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+                  access_token:
+                    type: string
+                  token_type:
+                    type: string
+              example:
+                user:
+                  id: 1
+                  name: John Doe
+                  email: john@example.com
+                  role: customer
+                access_token: eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9...
+                token_type: Bearer
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /products:
+    get:
+      summary: List semua produk
+      responses:
+        '200':
+          description: List produk
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Product'
+              example:
+                - id: 1
+                  nama: Nasi Goreng
+                  harga: 15000
+                  kategori_id: 1
+                - id: 2
+                  nama: Ayam Bakar
+                  harga: 20000
+                  kategori_id: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /products/{id}:
+    get:
+      summary: Detail produk
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Detail produk
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+              example:
+                id: 1
+                nama: Nasi Goreng
+                harga: 15000
+                kategori_id: 1
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /categories:
+    get:
+      summary: List semua kategori
+      responses:
+        '200':
+          description: List kategori
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Category'
+              example:
+                - id: 1
+                  nama: Makanan
+                - id: 2
+                  nama: Minuman
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /orders:
+    get:
+      summary: List pesanan customer
+      responses:
+        '200':
+          description: List pesanan
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Transaction'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      summary: Buat pesanan baru
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - items
+              properties:
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - product_id
+                      - quantity
+                    properties:
+                      product_id:
+                        type: integer
+                      quantity:
+                        type: integer
+                        minimum: 1
+            example:
+              items:
+                - product_id: 1
+                  quantity: 2
+                - product_id: 2
+                  quantity: 1
+      responses:
+        '201':
+          description: Pesanan dibuat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /orders/{id}/status:
+    put:
+      summary: Update status pesanan (kasir/admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: string
+                  enum: [pending, processing, completed, cancelled]
+            example:
+              status: processing
+      responses:
+        '200':
+          description: Status diupdate
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /transactions:
+    get:
+      summary: List transaksi (kasir/admin melihat semua, customer melihat miliknya)
+      responses:
+        '200':
+          description: List transaksi
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Transaction'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /logout:
+    post:
+      summary: Logout dan revoke token
+      responses:
+        '200':
+          description: Berhasil logout
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+              example:
+                message: Logged out
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [admin, kasir, customer]
+    Product:
+      type: object
+      properties:
+        id:
+          type: integer
+        nama:
+          type: string
+        harga:
+          type: number
+        kategori_id:
+          type: integer
+    Category:
+      type: object
+      properties:
+        id:
+          type: integer
+        nama:
+          type: string
+    Transaction:
+      type: object
+      properties:
+        id:
+          type: integer
+        id_customer:
+          type: integer
+        id_kasir:
+          type: integer
+          nullable: true
+        total:
+          type: number
+        diskon:
+          type: number
+          nullable: true
+        tunai:
+          type: number
+          nullable: true
+        kembalian:
+          type: number
+          nullable: true
+        kode:
+          type: string
+        status:
+          type: string
+          enum: [pending, processing, completed, cancelled]
+        transaction_detail:
+          type: array
+          items:
+            type: object
+            properties:
+              id_produk:
+                type: integer
+              harga:
+                type: number
+              jumlah:
+                type: integer
+              subtotal:
+                type: number
+  responses:
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+          example:
+            message: Unauthenticated.
+    Forbidden:
+      description: Forbidden
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+          example:
+            error: Unauthorized
+    NotFound:
+      description: Not Found
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+          example:
+            message: Not Found
+    ValidationError:
+      description: Validation Error
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+              errors:
+                type: object
+          example:
+            message: The given data was invalid.
+            errors:
+              email:
+                - The email field is required.
